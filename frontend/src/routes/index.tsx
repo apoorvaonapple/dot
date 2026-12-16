@@ -39,25 +39,106 @@ export default function Home() {
     }
   }
 
+  async function saveFileAs() {
+    const view = editorView;
+
+    if (!view) {
+      return;
+    }
+
+    setError(null);
+
+    try {
+      const path = await invoke<string | null>('save_file_as', {
+        contents: view.state.doc.toString(),
+      });
+
+      if (path !== null) {
+        setOpenedFile(path);
+      }
+    } catch (error) {
+      setError(String(error));
+    }
+  }
+
+  async function saveFile() {
+    const path = openedFile();
+    const view = editorView;
+
+    if (!view) {
+      return;
+    }
+
+    if (path === null) {
+      await saveFileAs();
+      return;
+    }
+
+    setError(null);
+
+    try {
+      await invoke('save_file', {
+        path,
+        contents: view.state.doc.toString(),
+      });
+    } catch (error) {
+      setError(String(error));
+    }
+  }
+
   onSettled(() => {
     let disposed = false;
-    let unlisten: (() => void) | undefined;
+    let unlistenOpen: (() => void) | undefined;
+    let unlistenSave: (() => void) | undefined;
+    let unlistenSaveAs: (() => void) | undefined;
 
     void listen('menu-open-file', () => {
       void openFile();
-    }).then((stopListening) => {
-      if (disposed) {
-        stopListening();
-      } else {
-        unlisten = stopListening;
-      }
-    }).catch((error) => {
-      setError(String(error));
-    });
+    })
+      .then((stopListening) => {
+        if (disposed) {
+          stopListening();
+        } else {
+          unlistenOpen = stopListening;
+        }
+      })
+      .catch((error) => {
+        setError(String(error));
+      });
+
+    void listen('menu-save-file', () => {
+      void saveFile();
+    })
+      .then((stopListening) => {
+        if (disposed) {
+          stopListening();
+        } else {
+          unlistenSave = stopListening;
+        }
+      })
+      .catch((error) => {
+        setError(String(error));
+      });
+
+    void listen('menu-save-file-as', () => {
+      void saveFileAs();
+    })
+      .then((stopListening) => {
+        if (disposed) {
+          stopListening();
+        } else {
+          unlistenSaveAs = stopListening;
+        }
+      })
+      .catch((error) => {
+        setError(String(error));
+      });
 
     return () => {
       disposed = true;
-      unlisten?.();
+      unlistenOpen?.();
+      unlistenSave?.();
+      unlistenSaveAs?.();
     };
   });
 
