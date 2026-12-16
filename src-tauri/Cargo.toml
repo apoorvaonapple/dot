@@ -25,3 +25,5 @@ tauri = { version = "2.13.1", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
 tempfile = "3.27.0"
+process-wrap = { version = "11.1.0", features = ["tokio1"] }
+tokio = { version = "1.54.2", features = ["process", "io-util", "sync"] }

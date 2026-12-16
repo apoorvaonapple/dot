@@ -1,4 +1,5 @@
 mod files;
+mod runner;
 
 use tauri::{
     Emitter,
@@ -12,7 +13,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             files::open_file,
             files::save_file,
-            files::save_file_as
+            files::save_file_as,
+            runner::run_program
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

@@ -11,9 +11,17 @@ type OpenedFile = {
   contents: string;
 };
 
+type CommandOutput = {
+  stdout: string;
+  stderr: string;
+  success: boolean;
+  exit_code: number | null;
+};
+
 export default function Home() {
   const [openedFile, setOpenedFile] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
+  const [commandOutput, setCommandOutput] = createSignal<CommandOutput | null>(null);
 
   let editorView: EditorView | undefined;
 
@@ -86,6 +94,22 @@ export default function Home() {
     }
   }
 
+  async function testRunner() {
+    setError(null);
+    setCommandOutput(null);
+
+    try {
+      const output = await invoke<CommandOutput>('run_program', {
+        program: '/bin/echo',
+        args: ['Hello from dot!'],
+      });
+
+      setCommandOutput(output);
+    } catch (error) {
+      setError(String(error));
+    }
+  }
+
   onSettled(() => {
     let disposed = false;
     let unlistenOpen: (() => void) | undefined;
@@ -102,9 +126,7 @@ export default function Home() {
           unlistenOpen = stopListening;
         }
       })
-      .catch((error) => {
-        setError(String(error));
-      });
+      .catch((error) => setError(String(error)));
 
     void listen('menu-save-file', () => {
       void saveFile();
@@ -116,9 +138,7 @@ export default function Home() {
           unlistenSave = stopListening;
         }
       })
-      .catch((error) => {
-        setError(String(error));
-      });
+      .catch((error) => setError(String(error)));
 
     void listen('menu-save-file-as', () => {
       void saveFileAs();
@@ -130,9 +150,7 @@ export default function Home() {
           unlistenSaveAs = stopListening;
         }
       })
-      .catch((error) => {
-        setError(String(error));
-      });
+      .catch((error) => setError(String(error)));
 
     return () => {
       disposed = true;
@@ -162,6 +180,16 @@ export default function Home() {
           editorView = view;
         }}
       />
+
+      <section>
+        <button onClick={testRunner}>Test process runner</button>
+
+        {commandOutput() && (
+          <pre>
+            <code>{commandOutput()!.stdout}</code>
+          </pre>
+        )}
+      </section>
     </main>
   );
 }
