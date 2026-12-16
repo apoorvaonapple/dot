@@ -30,6 +30,8 @@
     "@solidjs/router": "^2.0.0",
     "@solidjs/web": "^2.0.0",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "~2.9.0",
+    "codemirror": "^6.0.2",
     "solid-js": "^2.0.0"
   },
   "packageManager": "pnpm@12.29.0"

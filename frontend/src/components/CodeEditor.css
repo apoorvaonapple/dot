@@ -1,0 +1,10 @@
+
+.code-editor {
+  height: 70vh;
+  min-height: 320px;
+  overflow: hidden;
+}
+
+.code-editor .cm-editor {
+  height: 100%;
+}
