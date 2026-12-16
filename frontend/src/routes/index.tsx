@@ -11,17 +11,30 @@ type OpenedFile = {
   contents: string;
 };
 
-type CommandOutput = {
-  stdout: string;
-  stderr: string;
+type ProcessOutput = {
+  pid: number;
+  stream: 'stdout' | 'stderr';
+  text: string;
+};
+
+type ProcessExited = {
+  pid: number;
   success: boolean;
   exit_code: number | null;
+  stopped: boolean;
+};
+
+type ProcessError = {
+  pid: number;
+  error: string;
 };
 
 export default function Home() {
   const [openedFile, setOpenedFile] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
-  const [commandOutput, setCommandOutput] = createSignal<CommandOutput | null>(null);
+  const [processId, setProcessId] = createSignal<number | null>(null);
+  const [output, setOutput] = createSignal<ProcessOutput[]>([]);
+  const [processStatus, setProcessStatus] = createSignal<string | null>(null);
 
   let editorView: EditorView | undefined;
 
@@ -94,17 +107,39 @@ export default function Home() {
     }
   }
 
-  async function testRunner() {
+  async function startStreamingTest() {
     setError(null);
-    setCommandOutput(null);
+    setOutput([]);
+    setProcessStatus(null);
 
     try {
-      const output = await invoke<CommandOutput>('run_program', {
-        program: '/bin/echo',
-        args: ['Hello from dot!'],
+      const pid = await invoke<number>('start_program', {
+        program: '/bin/sh',
+        args: [
+          '-c',
+          "printf 'Process started\\n'; sleep 10; printf 'Process finished\\n'",
+        ],
       });
 
-      setCommandOutput(output);
+      setProcessId(pid);
+      setProcessStatus(`Running (PID ${pid})`);
+    } catch (error) {
+      setError(String(error));
+    }
+  }
+
+  async function stopProcess() {
+    const pid = processId();
+
+    if (pid === null) {
+      return;
+    }
+
+    setError(null);
+
+    try {
+      await invoke('stop_program', { pid });
+      setProcessStatus(`Stop requested (PID ${pid})`);
     } catch (error) {
       setError(String(error));
     }
@@ -112,51 +147,65 @@ export default function Home() {
 
   onSettled(() => {
     let disposed = false;
-    let unlistenOpen: (() => void) | undefined;
-    let unlistenSave: (() => void) | undefined;
-    let unlistenSaveAs: (() => void) | undefined;
+    const unlistenFunctions: (() => void)[] = [];
 
-    void listen('menu-open-file', () => {
+    function registerListener<T>(
+      eventName: string,
+      callback: (payload: T) => void,
+    ) {
+      void listen<T>(eventName, (event) => {
+        callback(event.payload);
+      })
+        .then((unlisten) => {
+          if (disposed) {
+            unlisten();
+          } else {
+            unlistenFunctions.push(unlisten);
+          }
+        })
+        .catch((error) => setError(String(error)));
+    }
+
+    registerListener<ProcessOutput>('process-output', (event) => {
+      if (event.pid === processId() || processId() === null) {
+        setOutput((previous) => [...previous, event]);
+      }
+    });
+
+    registerListener<ProcessExited>('process-exited', (event) => {
+      if (event.stopped) {
+        setProcessStatus('Stopped by user');
+      } else if (event.success) {
+        setProcessStatus(`Finished successfully (exit code ${event.exit_code})`);
+      } else {
+        setProcessStatus(`Exited with failure (exit code ${event.exit_code})`);
+      }
+
+      setProcessId((current) => current === event.pid ? null : current);
+    });
+
+    registerListener<ProcessError>('process-error', (event) => {
+      setError(`Process ${event.pid}: ${event.error}`);
+    });
+
+    registerListener<null>('menu-open-file', () => {
       void openFile();
-    })
-      .then((stopListening) => {
-        if (disposed) {
-          stopListening();
-        } else {
-          unlistenOpen = stopListening;
-        }
-      })
-      .catch((error) => setError(String(error)));
+    });
 
-    void listen('menu-save-file', () => {
+    registerListener<null>('menu-save-file', () => {
       void saveFile();
-    })
-      .then((stopListening) => {
-        if (disposed) {
-          stopListening();
-        } else {
-          unlistenSave = stopListening;
-        }
-      })
-      .catch((error) => setError(String(error)));
+    });
 
-    void listen('menu-save-file-as', () => {
+    registerListener<null>('menu-save-file-as', () => {
       void saveFileAs();
-    })
-      .then((stopListening) => {
-        if (disposed) {
-          stopListening();
-        } else {
-          unlistenSaveAs = stopListening;
-        }
-      })
-      .catch((error) => setError(String(error)));
+    });
 
     return () => {
       disposed = true;
-      unlistenOpen?.();
-      unlistenSave?.();
-      unlistenSaveAs?.();
+
+      for (const unlisten of unlistenFunctions) {
+        unlisten();
+      }
     };
   });
 
@@ -182,13 +231,31 @@ export default function Home() {
       />
 
       <section>
-        <button onClick={testRunner}>Test process runner</button>
+        <h2>Process runner test</h2>
 
-        {commandOutput() && (
-          <pre>
-            <code>{commandOutput()!.stdout}</code>
-          </pre>
-        )}
+        <button
+          onClick={startStreamingTest}
+          disabled={processId() !== null}
+        >
+          Start streaming process
+        </button>
+
+        <button
+          onClick={stopProcess}
+          disabled={processId() === null}
+        >
+          Stop process
+        </button>
+
+        {processStatus() && <p>{processStatus()}</p>}
+
+        <pre>
+          <code>
+            {output().map((item) =>
+              `[${item.stream}] ${item.text}`
+            ).join('')}
+          </code>
+        </pre>
       </section>
     </main>
   );

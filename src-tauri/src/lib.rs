@@ -9,12 +9,15 @@ use tauri::{
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(runner::ProcessManager::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             files::open_file,
             files::save_file,
             files::save_file_as,
-            runner::run_program
+            runner::run_program,
+            runner::start_program,
+            runner::stop_program
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
