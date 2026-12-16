@@ -1,11 +1,13 @@
 
 import { onSettled } from 'solid-js';
-import { basicSetup, EditorView } from 'codemirror';
+import { EditorView } from 'codemirror';
+import { EditorState } from '@codemirror/state';
 import './CodeEditor.css';
 
 type Props = {
-  initialDoc: string;
+  initialState: EditorState;
   onReady: (view: EditorView) => void;
+  onStateChange: (state: EditorState) => void;
 };
 
 export default function CodeEditor(props: Props) {
@@ -13,8 +15,11 @@ export default function CodeEditor(props: Props) {
 
   onSettled(() => {
     const view = new EditorView({
-      doc: props.initialDoc,
-      extensions: [basicSetup],
+      state: props.initialState,
+      dispatchTransactions: (transactions, currentView) => {
+        currentView.update(transactions);
+        props.onStateChange(currentView.state);
+      },
       parent: editorElement,
     });
 

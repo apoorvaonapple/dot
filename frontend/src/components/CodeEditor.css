@@ -8,3 +8,56 @@
 .code-editor .cm-editor {
   height: 100%;
 }
+
+.tab-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid #88888855;
+  margin-bottom: 8px;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 5px 5px 0 0;
+}
+
+.tab.active {
+  border-color: #88888855;
+}
+
+.tab-select,
+.tab-close,
+.new-tab {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 8px 10px;
+  color: inherit;
+}
+
+.tab-select {
+  text-align: left;
+}
+
+.tab-close {
+  font-size: 16px;
+  padding-left: 6px;
+  padding-right: 8px;
+}
+
+.tab-select:hover,
+.tab-close:hover,
+.new-tab:hover {
+  background: #88888820;
+}
+
+.new-tab {
+  font-size: 20px;
+  align-self: center;
+}
